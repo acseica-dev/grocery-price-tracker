@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f7f5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Grocery Prices">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Grocery Price Tracker</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--text:#171717;--muted:#6b6b6b;--line:#e6e3dc;--accent:#1d6b45;--soft:#eaf4ee;--danger:#a12b2b}
+*{box-sizing:border-box} body{margin:0;font-family:ui-rounded,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+.app{max-width:920px;margin:auto;min-height:100vh;padding:18px 16px 90px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 18px}
+h1{font-size:27px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:3px}.pill{background:var(--soft);color:var(--accent);padding:8px 11px;border-radius:999px;font-weight:700;font-size:12px}
+nav{position:fixed;z-index:10;bottom:0;left:0;right:0;background:rgba(255,255,255,.96);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav .inner{width:min(920px,100%);display:grid;grid-template-columns:repeat(4,1fr)}nav button{border:0;background:none;padding:12px 4px 10px;font-size:12px;color:#777}nav button.active{color:var(--accent);font-weight:800}
+nav span{display:block;font-size:21px;margin-bottom:2px}.view{display:none}.view.active{display:block}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(0,0,0,.025)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.full{grid-column:1/-1}label{font-size:12px;font-weight:750;color:#555;display:block;margin:0 0 5px 2px}
+input,select{width:100%;font:inherit;font-size:16px;padding:13px 12px;border:1px solid #d8d5ce;border-radius:12px;background:#fff;outline:none}input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #dfeee5}
+button.primary,.secondary,.danger{border:0;border-radius:12px;padding:13px 15px;font:inherit;font-weight:800;cursor:pointer}.primary{background:var(--accent);color:white}.secondary{background:#efeee9;color:#222}.danger{background:#f8e9e9;color:var(--danger)}
+.actions{display:flex;gap:9px;flex-wrap:wrap}.hero{font-size:14px;color:var(--muted);line-height:1.45}.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{background:#fafaf8;border:1px solid var(--line);border-radius:14px;padding:13px}.stat b{font-size:20px;display:block}.stat small{color:var(--muted)}
+.search{margin-bottom:13px}.item{padding:13px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}.item:last-child{border:0}.name{font-weight:800}.meta{font-size:12px;color:var(--muted);margin-top:3px}.price{font-weight:850;font-size:18px;white-space:nowrap}.low{color:var(--accent)}
+.tag{font-size:11px;background:#f0efe9;border-radius:999px;padding:4px 7px;display:inline-block;margin-left:5px}.empty{text-align:center;color:var(--muted);padding:28px 8px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:11px;text-transform:uppercase}
+.notice{font-size:12px;color:var(--muted);line-height:1.45}.sectiontitle{font-size:18px;margin:0 0 12px}.trend{font-size:12px;font-weight:800}.up{color:#a12b2b}.down{color:var(--accent)}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.statgrid{grid-template-columns:1fr 1fr}.statgrid .stat:last-child{grid-column:1/-1}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top"><div><h1>Grocery Price Tracker</h1><div class="sub">Your private, on-device grocery price history</div></div><div class="pill" id="countPill"></div></div>
+
+  <section id="add" class="view active">
+    <div class="card">
+      <h2 class="sectiontitle">Quick Add</h2>
+      <form id="addForm" class="grid">
+        <div><label>Product</label><input id="product" list="products" required placeholder="e.g. Bananas"></div>
+        <div><label>Store</label><input id="store" list="stores" required placeholder="e.g. Costco"></div>
+        <div><label>Price ($)</label><input id="price" type="number" min="0" step="0.01" required inputmode="decimal" placeholder="0.00"></div>
+        <div><label>Date</label><input id="date" type="date" required></div>
+        <div class="full"><label>Size / quantity (optional)</label><input id="size" placeholder="e.g. 24 count, 2 lb, 1 gal"></div>
+        <div class="full"><button class="primary" style="width:100%">Save Purchase</button></div>
+      </form>
+      <datalist id="products"></datalist><datalist id="stores"></datalist>
+    </div>
+    <div class="card hero"><b>Fast entry tip:</b> after you start typing a product or store you've used before, the app will suggest it automatically. Your data stays in this browser on this device.</div>
+    <div class="card"><h2 class="sectiontitle">Recent purchases</h2><div id="recent"></div></div>
+  </section>
+
+  <section id="searchView" class="view">
+    <div class="card">
+      <h2 class="sectiontitle">Find & Compare</h2>
+      <input class="search" id="searchBox" placeholder="Search a product…">
+      <div id="searchResults"></div>
+    </div>
+    <div id="detail"></div>
+  </section>
+
+  <section id="dashboard" class="view">
+    <div class="statgrid" id="stats"></div>
+    <div class="card"><h2 class="sectiontitle">Most tracked products</h2><div id="popular"></div></div>
+    <div class="card"><h2 class="sectiontitle">Stores</h2><div id="storeSummary"></div></div>
+  </section>
+
+  <section id="data" class="view">
+    <div class="card">
+      <h2 class="sectiontitle">Import & Backup</h2>
+      <p class="notice">Import an Excel file using columns <b>Supermarket, Product, Price, Date</b>. Existing data is kept; exact duplicates are skipped.</p>
+      <div class="actions">
+        <label class="primary" style="cursor:pointer">Import Excel<input id="fileInput" type="file" accept=".xlsx,.xls,.csv" hidden></label>
+        <button class="secondary" id="exportBtn">Export Backup (CSV)</button>
+      </div>
+      <p class="notice" id="importStatus"></p>
+    </div>
+    <div class="card">
+      <h2 class="sectiontitle">All purchases</h2>
+      <div style="overflow:auto;max-height:480px"><table><thead><tr><th>Product</th><th>Store</th><th>Price</th><th>Date</th><th></th></tr></thead><tbody id="allRows"></tbody></table></div>
+    </div>
+    <div class="card"><button class="danger" id="resetBtn">Reset to original Excel data</button></div>
+  </section>
+</div>
+
+<nav><div class="inner">
+<button data-view="add" class="active"><span>＋</span>Add</button>
+<button data-view="searchView"><span>⌕</span>Compare</button>
+<button data-view="dashboard"><span>▦</span>Dashboard</button>
+<button data-view="data"><span>⇅</span>Data</button>
+</div></nav>
+
+<script src="xlsx.full.min.js"></script>
+<script>
+const ORIGINAL = [{"store": "Costco", "product": "Bananas", "price": 1.49, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Red Grapes", "price": 6.89, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Strawberries", "price": 6.89, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Dove Sensitive", "price": 18.49, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Watermelon", "price": 9.89, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Gefen beets", "price": 7.99, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Vine tomato", "price": 6.49, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Organic Classico", "price": 12.69, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Organic Spaghetti", "price": 11.99, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "KS Mex Cheese", "price": 14.79, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "P.A.N.", "price": 6.49, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Kosher salt", "price": 2.79, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "KS Garlic", "price": 6.99, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Coconut roll", "price": 7.99, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Potatoes", "price": 6.79, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "3LB Org Gala", "price": 3.99, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "BNLS/SL BRST", "price": 24.64, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Beef Stew", "price": 27.2, "date": "2025-01-01", "size": ""}, {"store": "Costco", "product": "Flap Meat", "price": 29.02, "date": "2025-01-01", "size": ""}, {"store": "Publix", "product": "Carrots", "price": 2.69, "date": "2025-01-01", "size": ""}, {"store": "Publix", "product": "Goya Yucca 3LB.", "price": 5.99, "date": "2025-01-01", "size": ""}, {"store": "Publix", "product": "Parsley Italian", "price": 1.79, "date": "2025-01-01", "size": ""}, {"store": "Publix", "product": "Green Onions 4ct.", "price": 5.0, "date": "2025-01-01", "size": ""}, {"store": "Publix", "product": "H/DZ Ice Cream", "price": 6.23, "date": "2025-01-01", "size": ""}, {"store": "Publix", "product": "Kielbasa Sausage", "price": 6.69, "date": "2025-01-01", "size": ""}, {"store": "Publix", "product": "Crunch Candy Bar", "price": 1.59, "date": "2025-01-01", "size": ""}, {"store": "Publix", "product": "Chicken hearts", "price": 4.4, "date": "2025-01-01", "size": ""}, {"store": "Publix", "product": "Hoagie Rolls 4CT", "price": 3.89, "date": "2025-01-01", "size": ""}, {"store": "Publix", "product": "Wedding cookies", "price": 6.79, "date": "2025-01-01", "size": ""}, {"store": "Sam's Club", "product": "Bananas", "price": 1.97, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Clorox Wipes", "price": 18.78, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Corn", "price": 7.78, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Strawberry", "price": 2.98, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Limes", "price": 4.17, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Yellow Potatoes", "price": 7.53, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Corn", "price": 498.0, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "HS Meatballs", "price": 14.46, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "5PK Socks", "price": 8.78, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Avocado", "price": 4.18, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Potatoes", "price": 8.48, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Red Grapes", "price": 5.87, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Sweet Onion", "price": 5.23, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Zip Loc", "price": 3.25, "date": "2025-08-01", "size": ""}, {"store": "Publix", "product": "Lemonade Gallon", "price": 3.99, "date": "2025-08-01", "size": ""}, {"store": "Publix", "product": "Hoagie Rolls 4CT", "price": 4.29, "date": "2025-08-01", "size": ""}, {"store": "Publix", "product": "Braided Brioche", "price": 7.19, "date": "2025-08-01", "size": ""}, {"store": "Publix", "product": "Vine tomato", "price": 2.85, "date": "2025-08-01", "size": ""}, {"store": "Publix", "product": "Snickers Candy Bar", "price": 2.85, "date": "2025-08-01", "size": ""}, {"store": "Publix", "product": "Crunch Candy Bar", "price": 1.5, "date": "2025-08-01", "size": ""}, {"store": "Publix", "product": "Hershey CookiesN Cream", "price": 2.75, "date": "2025-08-01", "size": ""}, {"store": "Publix", "product": "Dill Pickle Hummus", "price": 4.59, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "CSREGWTEHOGF", "price": 6.9, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Corn Cans", "price": 7.78, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "Orange Juice", "price": 7.68, "date": "2025-08-01", "size": ""}, {"store": "Sam's Club", "product": "MM Potato SF", "price": 8.48, "date": "2025-08-01", "size": ""}, {"store": "Costco", "product": "CK Jogger", "price": 20.99, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "32D Tech Jogger", "price": 3.0, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "King Hawaiian", "price": 6.69, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "Vine tomato", "price": 6.99, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "Whole Milk", "price": 2.74, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "King size 5 dozen Eggs", "price": 9.49, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "Strawberries", "price": 5.49, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "Triple chocolate muffin", "price": 6.99, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "Choc Chip muffin", "price": 6.99, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "6 avocados", "price": 3.99, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "Bananas", "price": 1.49, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "Splenda Sweetener", "price": 14.99, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "PUMA Socks", "price": 14.99, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "Champions Briefs 5 PK", "price": 13.49, "date": "2026-01-26", "size": ""}, {"store": "Costco", "product": "CK BRA", "price": 19.99, "date": "2026-01-26", "size": ""}, {"store": "Sam's Club", "product": "Cotton Candy grapes", "price": 9.87, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Strawberry", "price": 6.97, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Activia 24 PK", "price": 10.96, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Egg Rolls", "price": 9.88, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Baby Swiss Cheese", "price": 8.87, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Homestyle meatballs", "price": 15.97, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Ciabatta", "price": 4.48, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Cuban Rolls", "price": 5.98, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Guava pastries", "price": 6.98, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Cuban Bread", "price": 2.98, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Member's Mark Granola", "price": 6.56, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Queso de Freir", "price": 21.96, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Adidas Shoes", "price": 39.98, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "GAP Cardigan", "price": 18.87, "date": "2025-12-25", "size": ""}, {"store": "Sam's Club", "product": "Member's Mark Towels", "price": 20.93, "date": "2025-12-25", "size": ""}, {"store": "Costco", "product": "Piruline 35oz", "price": 8.89, "date": "2025-12-25", "size": ""}, {"store": "Costco", "product": "Popcorn Zebra", "price": 7.99, "date": "2025-12-25", "size": ""}, {"store": "Costco", "product": "PUMA Bra 2PK", "price": 14.99, "date": "2025-12-25", "size": ""}, {"store": "Costco", "product": "King Size Mango", "price": 9.99, "date": "2025-12-25", "size": ""}, {"store": "Costco", "product": "Strawberry lemonade", "price": 8.99, "date": "2025-12-25", "size": ""}, {"store": "Costco", "product": "Green Grapes", "price": 7.8, "date": "2025-12-25", "size": ""}, {"store": "Costco", "product": "Blueberry muffins", "price": 6.99, "date": "2025-12-25", "size": ""}, {"store": "Costco", "product": "King Size Granola", "price": 11.99, "date": "2025-12-25", "size": ""}, {"store": "Publix", "product": "Hoagie Rolls 4CT", "price": 4.49, "date": "2026-01-26", "size": ""}, {"store": "Publix", "product": "Limes Persian", "price": 3.99, "date": "2026-01-26", "size": ""}, {"store": "Publix", "product": "Lemon Crème Cake", "price": 7.59, "date": "2026-01-26", "size": ""}, {"store": "Calvin Klein", "product": "Sequin Logo Hoodie", "price": 31.68, "date": "2025-12-25", "size": ""}, {"store": "Calvin Klein", "product": "Sequin Logo Sweatpants", "price": 28.48, "date": "2025-12-25", "size": ""}, {"store": "Nike", "product": "Nike Zoom Bella Pink", "price": 49.99, "date": "2025-12-25", "size": ""}, {"store": "Under Armour", "product": "Fleece", "price": 19.99, "date": "2025-12-25", "size": ""}, {"store": "Tommy Hilfiger", "product": "Fave Tee", "price": 14.44, "date": "2025-12-25", "size": ""}];
+const KEY='groceryPriceTracker.v1';
+let data = JSON.parse(localStorage.getItem(KEY) || 'null') || ORIGINAL.map(x=>({...x,id:crypto.randomUUID()}));
+data=data.map(x=>({...x,id:x.id||crypto.randomUUID(),size:x.size||''}));
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const money=n=>'$'+Number(n).toFixed(2);
+const norm=s=>String(s||'').trim().toLowerCase();
+function save(){localStorage.setItem(KEY,JSON.stringify(data));renderAll()}
+function dateLabel(s){if(!s)return ''; let d=new Date(s+'T12:00:00'); return d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function renderAll(){
+ $('#countPill').textContent=data.length+' purchases';
+ const products=[...new Set(data.map(x=>x.product).filter(Boolean))].sort();
+ const stores=[...new Set(data.map(x=>x.store).filter(Boolean))].sort();
+ $('#products').innerHTML=products.map(x=>`<option value="${esc(x)}">`).join('');
+ $('#stores').innerHTML=stores.map(x=>`<option value="${esc(x)}">`).join('');
+ const recent=[...data].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8);
+ $('#recent').innerHTML=recent.map(x=>`<div class="item"><div><div class="name">${esc(x.product)}</div><div class="meta">${esc(x.store)} · ${dateLabel(x.date)}${x.size?' · '+esc(x.size):''}</div></div><div class="price">${money(x.price)}</div></div>`).join('')||'<div class="empty">No purchases yet.</div>';
+ renderSearch(); renderDashboard(); renderRows();
+}
+$('#date').value=new Date().toISOString().slice(0,10);
+$('#addForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ data.push({id:crypto.randomUUID(),product:$('#product').value.trim(),store:$('#store').value.trim(),price:+$('#price').value,date:$('#date').value,size:$('#size').value.trim()});
+ save(); $('#product').value=''; $('#price').value=''; $('#size').value=''; $('#product').focus();
+});
+$$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');$$('.view').forEach(v=>v.classList.remove('active'));$('#'+b.dataset.view).classList.add('active')});
+$('#searchBox').addEventListener('input',renderSearch);
+function renderSearch(){
+ const q=norm($('#searchBox').value);
+ const groups={}; data.forEach(x=>{if(!groups[norm(x.product)])groups[norm(x.product)]={name:x.product,rows:[]};groups[norm(x.product)].rows.push(x)});
+ let list=Object.values(groups).filter(g=>!q||norm(g.name).includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,60);
+ $('#searchResults').innerHTML=list.map(g=>{let min=Math.min(...g.rows.map(r=>+r.price));let latest=[...g.rows].sort((a,b)=>b.date.localeCompare(a.date))[0];return `<div class="item" onclick="showProduct('${encodeURIComponent(norm(g.name))}')" style="cursor:pointer"><div><div class="name">${esc(g.name)} <span class="tag">${g.rows.length} price${g.rows.length>1?'s':''}</span></div><div class="meta">Lowest ${money(min)} · Latest ${esc(latest.store)}</div></div><div class="price">${money(latest.price)}</div></div>`}).join('')||'<div class="empty">No matching products.</div>';
+}
+window.showProduct=function(key){
+ key=decodeURIComponent(key); const rows=data.filter(x=>norm(x.product)===key).sort((a,b)=>b.date.localeCompare(a.date)); if(!rows.length)return;
+ const low=Math.min(...rows.map(x=>+x.price)), high=Math.max(...rows.map(x=>+x.price));
+ const storeBest={}; rows.forEach(x=>{let k=norm(x.store);if(!storeBest[k]||x.price<storeBest[k].price)storeBest[k]=x});
+ let trend=''; if(rows.length>1){let newest=rows[0].price, oldest=rows[rows.length-1].price, pct=((newest-oldest)/oldest)*100;if(isFinite(pct)&&Math.abs(pct)>.01)trend=`<span class="trend ${pct>0?'up':'down'}">${pct>0?'▲':'▼'} ${Math.abs(pct).toFixed(1)}% vs oldest record</span>`}
+ $('#detail').innerHTML=`<div class="card"><h2 class="sectiontitle">${esc(rows[0].product)}</h2><div class="statgrid"><div class="stat"><b class="low">${money(low)}</b><small>Lowest recorded</small></div><div class="stat"><b>${money(high)}</b><small>Highest recorded</small></div><div class="stat"><b>${rows.length}</b><small>Purchases</small></div></div><p>${trend}</p><h3>Best recorded by store</h3>${Object.values(storeBest).sort((a,b)=>a.price-b.price).map(x=>`<div class="item"><div><div class="name">${esc(x.store)}</div><div class="meta">${dateLabel(x.date)}</div></div><div class="price ${x.price===low?'low':''}">${money(x.price)}</div></div>`).join('')}<h3>Price history</h3>${rows.map(x=>`<div class="item"><div><div class="name">${esc(x.store)}</div><div class="meta">${dateLabel(x.date)}${x.size?' · '+esc(x.size):''}</div></div><div class="price">${money(x.price)}</div></div>`).join('')}</div>`;
+ $('#detail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderDashboard(){
+ const prodCount=new Set(data.map(x=>norm(x.product))).size, storeCount=new Set(data.map(x=>norm(x.store))).size;
+ $('#stats').innerHTML=`<div class="stat"><b>${data.length}</b><small>Purchases</small></div><div class="stat"><b>${prodCount}</b><small>Products</small></div><div class="stat"><b>${storeCount}</b><small>Stores</small></div>`;
+ const counts={}; data.forEach(x=>{let k=norm(x.product);if(!counts[k])counts[k]={name:x.product,n:0};counts[k].n++});
+ $('#popular').innerHTML=Object.values(counts).sort((a,b)=>b.n-a.n).slice(0,10).map(x=>`<div class="item"><div class="name">${esc(x.name)}</div><div>${x.n} records</div></div>`).join('');
+ const sc={}; data.forEach(x=>{let k=norm(x.store);if(!sc[k])sc[k]={name:x.store,n:0};sc[k].n++});
+ $('#storeSummary').innerHTML=Object.values(sc).sort((a,b)=>b.n-a.n).map(x=>`<div class="item"><div class="name">${esc(x.name)}</div><div>${x.n} purchases</div></div>`).join('');
+}
+function renderRows(){
+ $('#allRows').innerHTML=[...data].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<tr><td>${esc(x.product)}</td><td>${esc(x.store)}</td><td>${money(x.price)}</td><td>${dateLabel(x.date)}</td><td><button class="secondary" style="padding:6px 8px" onclick="del('${x.id}')">Delete</button></td></tr>`).join('');
+}
+window.del=id=>{if(confirm('Delete this purchase?')){data=data.filter(x=>x.id!==id);save()}}
+function excelDate(v){
+ if(v instanceof Date)return v.toISOString().slice(0,10);
+ if(typeof v==='number' && window.XLSX){let d=XLSX.SSF.parse_date_code(v);if(d)return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`}
+ let s=String(v||'').trim(); if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10); let d=new Date(s); return isNaN(d)?'':d.toISOString().slice(0,10);
+}
+$('#fileInput').addEventListener('change',async e=>{
+ const f=e.target.files[0]; if(!f)return; const status=$('#importStatus');
+ try{
+   if(!window.XLSX) throw new Error('Excel importer could not load. Connect to the internet once and reopen the app, or export your spreadsheet as CSV.');
+   const buf=await f.arrayBuffer(), wb=XLSX.read(buf,{type:'array',cellDates:true}), ws=wb.Sheets[wb.SheetNames[0]];
+   const rows=XLSX.utils.sheet_to_json(ws,{defval:''});
+   let added=0, skipped=0;
+   const sig=new Set(data.map(x=>[norm(x.store),norm(x.product),Number(x.price).toFixed(2),x.date].join('|')));
+   rows.forEach(r=>{
+     const store=r.Supermarket??r.Store??r.store??'', product=r.Product??r.product??r.Item??'', price=parseFloat(String(r.Price??r.price??'').replace(/[$,]/g,'')), date=excelDate(r.Date??r.date);
+     if(!product||!store||!isFinite(price)||!date)return;
+     const s=[norm(store),norm(product),price.toFixed(2),date].join('|'); if(sig.has(s)){skipped++;return}
+     sig.add(s); data.push({id:crypto.randomUUID(),store:String(store).trim(),product:String(product).trim(),price,date,size:String(r.Size??r.Quantity??'').trim()});added++;
+   });
+   save(); status.textContent=`Imported ${added} new purchases. Skipped ${skipped} duplicates.`;
+ }catch(err){status.textContent='Import failed: '+err.message}
+ e.target.value='';
+});
+$('#exportBtn').onclick=()=>{
+ const rows=[['Supermarket','Product','Price','Date','Size'],...data.map(x=>[x.store,x.product,x.price,x.date,x.size])];
+ const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='grocery-price-backup.csv';a.click();URL.revokeObjectURL(a.href);
+};
+$('#resetBtn').onclick=()=>{if(confirm('Replace all current app data with the original Excel data?')){data=ORIGINAL.map(x=>({...x,id:crypto.randomUUID()}));save()}};
+renderAll();
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
